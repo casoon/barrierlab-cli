@@ -224,7 +224,7 @@ fn score_and_coverage_are_separate_fields() {
 fn gate_policy_decides_the_exit_code() {
     let dir = scratch("gate");
     let strict = dir.join("policy.json");
-    std::fs::write(&strict, r#"{"min_score":99.9,"blocking_severity":"high"}"#).unwrap();
+    std::fs::write(&strict, r#"{"min_score":99.9}"#).unwrap();
     let (code, v) = json(&[
         "--json",
         "--gate-policy",
@@ -282,9 +282,10 @@ fn visual_reports_geometry_findings_baseline_and_evidence() {
     let boxes = dir.join("boxes.json");
     std::fs::write(
         &boxes,
-        r#"{"boxes":[
-            {"node_id":"a","rect":{"x":10,"y":10,"width":16,"height":16},"is_interactive":true},
-            {"node_id":"b","rect":{"x":30,"y":10,"width":16,"height":16},"is_interactive":true}]}"#,
+        r#"{"viewport":{"x":0,"y":0,"width":400,"height":300},"device_pixel_ratio":1,"boxes":[
+            {"node_id":"a","rect":{"x":10,"y":10,"width":120,"height":30},"is_text":true,
+             "text_color":{"r":0,"g":0,"b":0,"a":255}},
+            {"node_id":"b","rect":{"x":20,"y":20,"width":120,"height":30},"is_text":true}]}"#,
     )
     .unwrap();
     let ev = dir.join("ev");
@@ -298,20 +299,19 @@ fn visual_reports_geometry_findings_baseline_and_evidence() {
         ev.to_str().unwrap(),
         "--score",
         "visual-focus",
+        "--fail-on",
+        "review",
         "--json",
     ]);
     assert_eq!(code, 1);
-    assert_eq!(
-        rule_outcomes(&v, "visual/target-size-minimum"),
-        ["fail", "fail"]
-    );
+    assert_eq!(rule_outcomes(&v, "visual/text-overlap"), ["review"]);
     assert_eq!(rule_outcomes(&v, "visual/regression"), ["review"]);
     assert_eq!(v["score"]["profile"], "visual_focus");
     assert!(v["score"]["coverage"].as_f64().unwrap() > 0.0);
     assert!(ev.join("overlay.png").is_file() && ev.join("crop-1.png").is_file());
     let manifest: serde_json::Value =
         serde_json::from_str(&std::fs::read_to_string(ev.join("manifest.json")).unwrap()).unwrap();
-    assert_eq!(manifest["items"].as_array().unwrap().len(), 2);
+    assert_eq!(manifest["items"].as_array().unwrap().len(), 1);
     assert_eq!(manifest["viewport"], serde_json::json!([400, 300]));
 
     // Without a baseline nothing was compared: not run, never a pass.
@@ -323,18 +323,4 @@ fn visual_reports_geometry_findings_baseline_and_evidence() {
         .find(|r| r["rule_id"] == "visual/regression")
         .unwrap();
     assert!(run["not_run"].is_string() || run["not_run"].is_object());
-}
-
-#[test]
-fn visual_rejects_unknown_box_fields() {
-    let dir = scratch("typo");
-    let shot = white_png(&dir, "shot.png", false);
-    let boxes = dir.join("boxes.json");
-    std::fs::write(
-        &boxes,
-        r#"{"boxes":[{"node_id":"a","rect":{"x":0,"y":0,"width":1,"height":1},"is_texts":true}]}"#,
-    )
-    .unwrap();
-    let (code, _) = run(&["visual", &shot, boxes.to_str().unwrap()]);
-    assert_eq!(code, 2);
 }

@@ -4,21 +4,27 @@ version = 4
 
 [[package]]
 name = "a11y-dom"
-version = "0.31.4"
+version = "0.31.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "71ec8e3bbbffabd4ddf45a2cb470daa132724fe054564b2b72009c90559f9e24"
 dependencies = [
  "html5-parser",
 ]
 
 [[package]]
 name = "a11y-report"
-version = "0.31.4"
+version = "0.31.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8e80883b9ef492a4fb7b7945f9cc856496b8d126432b76a3dc37301f3e9d94e1"
 dependencies = [
  "serde",
 ]
 
 [[package]]
 name = "a11y-rules"
-version = "0.31.4"
+version = "0.31.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "da8394de6860507e9c5f35a57ca28a8d9b6f310169ea7870bf90947da1d81071"
 dependencies = [
  "a11y-dom",
  "a11y-report",
@@ -29,6 +35,8 @@ dependencies = [
 [[package]]
 name = "a11y-static"
 version = "0.6.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "3b5f9848f4c0d6545efc61f9a02f2a83bc00cf55d8528d3e223f4cf651924aad"
 dependencies = [
  "a11y-dom",
  "a11y-report",
@@ -41,7 +49,9 @@ dependencies = [
 
 [[package]]
 name = "accname"
-version = "0.31.4"
+version = "0.31.5"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "24a0eb9d395d9ccecacebe563ac737f6e70b62d20812711d097b208e5de5953d"
 dependencies = [
  "a11y-dom",
 ]
@@ -55,6 +65,8 @@ checksum = "320119579fcad9c21884f5c4861d16174d0e06250625266f50fe6898340abefa"
 [[package]]
 name = "audit-score"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "1aa19b7d75361ea1fd9fe77def5043f30c6d65dad506dd234f4b34d9ab38ccda"
 dependencies = [
  "a11y-report",
  "serde",
@@ -152,6 +164,8 @@ dependencies = [
 [[package]]
 name = "css-tokenize"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8f1ad48f06c01b658df3098d4fec3a598a6adc2c72cbe3193a87b4e4303eb6f8"
 
 [[package]]
 name = "digest"
@@ -251,6 +265,8 @@ checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
 [[package]]
 name = "html5-parser"
 version = "0.5.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d15da9a5e1494203a9d220c38ad0b6b4ad3e3356dedcb5877f649534e5a278c5"
 
 [[package]]
 name = "http"
@@ -409,6 +425,8 @@ checksum = "5d15f86d12da44cd8d4ec3c73984537eb7f4cadcb9776a575a0a8a05ca11005c"
 [[package]]
 name = "media-query-parse"
 version = "0.2.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b152f240adcab2252b8cbb87c5f6674ebd41b5940e54f7a002917131b8f69c1b"
 dependencies = [
  "css-tokenize",
 ]
@@ -454,6 +472,8 @@ checksum = "9b4f627cb1b25917193a259e49bdad08f671f8d9708acfd5fe0a8c1455d87220"
 [[package]]
 name = "pixel-diff"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "be4054f18301ec22a015634881d150b468961d20cd65905b52ec58dda68530ba"
 dependencies = [
  "png",
  "serde",
@@ -639,7 +659,9 @@ checksum = "6ce2be8dc25455e1f91df71bfa12ad37d7af1092ae736f3a6cd0e37bc7810596"
 
 [[package]]
 name = "style-cascade"
-version = "0.4.1"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "d922d2fa1876bf555dfd8564b5295eacdfc9cfeaa687e62c1888b53a41a53b90"
 dependencies = [
  "a11y-dom",
  "media-query-parse",
@@ -649,6 +671,8 @@ dependencies = [
 [[package]]
 name = "stylesheet-parse"
 version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f7156bf0be5016122c6eed75398192c5576458158fd7e6bbaac80bb77e40d265"
 dependencies = [
  "css-tokenize",
 ]
@@ -786,6 +810,8 @@ checksum = "0b928f33d975fc6ad9f86c8f283853ad26bdd5b10b7f1542aa2fa15e2289105a"
 [[package]]
 name = "visual-audit"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f54e88886e1b5bfa7906b418e93a27c791bdddbccb303a2b10adfc40434e198a"
 dependencies = [
  "a11y-dom",
  "a11y-report",
@@ -796,6 +822,8 @@ dependencies = [
 [[package]]
 name = "visual-evidence"
 version = "0.1.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "27ca588f2453c3661ae02f16891752be82e482acb3cc46ef27a211f0bda01095"
 dependencies = [
  "pixel-diff",
  "serde",

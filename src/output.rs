@@ -1,7 +1,7 @@
 //! Text output through runemark: verdict, counts, findings by outcome.
 
 use crate::score::Scoring;
-use a11y_report::{Outcome, Report};
+use a11y_report::{NotRun, Outcome, Report};
 use audit_score::{GateCheck, GateDecision};
 use runemark::{
     ColorMode, Console, DetailLevel, Finding, FindingGroup, Metric, RenderOptions, Report as View,
@@ -54,14 +54,34 @@ pub fn print(target: &str, report: &Report, scoring: Option<&Scoring>) {
             view = view.add_scope_note(ScopeNote::new("Gate", lines));
         }
     }
-    if s.rules_not_run > 0 {
-        view = view.add_scope_note(ScopeNote::new(
-            "Not run",
-            vec![format!(
-                "{} rules need data this tool does not have (rendered styles, geometry)",
-                s.rules_not_run
-            )],
+    // Rules with nothing to check on this page are not "missing data": count
+    // them apart from the ones that could not run.
+    let count = |reason: NotRun| {
+        report
+            .rule_runs
+            .iter()
+            .filter(|r| r.not_run == Some(reason))
+            .count()
+    };
+    let mut lines = Vec::new();
+    let missing = count(NotRun::CapabilityMissing);
+    if missing > 0 {
+        lines.push(format!(
+            "{missing} rule(s) need data this run did not provide (rendered styles, geometry, paint order or a baseline)"
         ));
+    }
+    let errored = count(NotRun::Errored);
+    if errored > 0 {
+        lines.push(format!("{errored} rule(s) failed to run"));
+    }
+    let skipped = count(NotRun::NotApplicable);
+    if skipped > 0 {
+        lines.push(format!(
+            "{skipped} rule(s) found nothing to check here (not applicable)"
+        ));
+    }
+    if !lines.is_empty() {
+        view = view.add_scope_note(ScopeNote::new("Not run", lines));
     }
     if !report.inputs.is_empty() {
         let lines = report

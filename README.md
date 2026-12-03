@@ -59,7 +59,9 @@ barrierlab visual shot.png boxes.json [--baseline last-good.png] [--evidence-dir
 ```
 
 Runs the geometry and screenshot rules of `visual-audit` over a screenshot and layout boxes from a
-browser or test runner (format in the [documentation](https://casoon.github.io/barrierlab-cli/)).
+browser or test runner. `boxes.json` is the output of the barrierlab collector
+(`crates/visual-audit/xtask/collect.mjs` in the barrierlab repository; format in the
+[documentation](https://casoon.github.io/barrierlab-cli/)).
 The tool itself still needs no browser.
 
 ## Install
@@ -74,8 +76,7 @@ Requires Rust 1.88 or newer.
 
 The audit comes from the barrierlab crates (`a11y-static` and `a11y-report`, which pull in the
 rest; `audit-score`, `visual-audit`, `visual-evidence` and `pixel-diff` for scoring and the visual
-command). Until the latter are published they are taken by path from a `barrierlab` checkout next to
-this repository. All of them stay on one release line, so only one copy of each crate exists
+command). All of them stay on one release line, so only one copy of each crate exists
 (`cargo tree -d` shows it).
 
 ## License

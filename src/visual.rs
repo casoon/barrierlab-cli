@@ -2,114 +2,20 @@
 //! over a screenshot and layout boxes captured elsewhere (this tool has no
 //! browser). Optional baseline comparison and evidence images.
 //!
-//! `visual-audit`'s `VisualSnapshot` and `VisualBox` have no serde support, so
-//! the boxes file is read through the small input structs below, which only
-//! mirror the fields.
+//! The boxes file is the JSON of the barrierlab collector (`visual_audit::VisualCapture`).
 
 use crate::{FailOn, exit_code, output, score};
-use a11y_dom::{Color, Rect};
+use a11y_dom::Rect;
 use a11y_report::{Report, RuleRun};
 use pixel_diff::{RgbaImage, png_codec};
-use serde::Deserialize;
 use visual_audit::{
-    BaselinePolicy, Locale, VisualBox, VisualSnapshot, baseline_report_in, compare_baseline,
+    BaselinePolicy, Locale, VisualCapture, VisualSnapshot, baseline_report_in, compare_baseline,
     css_to_device_rect,
 };
 use visual_evidence::{
     Annotation, EvidenceItem, EvidenceManifest, RgbaColor, crop_with_padding, encode_png,
     render_overlay,
 };
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct RectIn {
-    x: f32,
-    y: f32,
-    width: f32,
-    height: f32,
-}
-
-impl From<RectIn> for Rect {
-    fn from(r: RectIn) -> Rect {
-        Rect {
-            x: r.x,
-            y: r.y,
-            width: r.width,
-            height: r.height,
-        }
-    }
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct SnapshotIn {
-    /// Default: the screenshot at origin, in CSS pixels.
-    viewport: Option<RectIn>,
-    #[serde(default = "one")]
-    device_pixel_ratio: f32,
-    boxes: Vec<BoxIn>,
-}
-
-fn one() -> f32 {
-    1.0
-}
-
-#[derive(Deserialize)]
-#[serde(deny_unknown_fields)]
-struct BoxIn {
-    node_id: String,
-    parent_id: Option<String>,
-    rect: RectIn,
-    #[serde(default)]
-    is_text: bool,
-    #[serde(default)]
-    is_interactive: bool,
-    #[serde(default)]
-    is_image: bool,
-    #[serde(default)]
-    is_fixed_or_sticky: bool,
-    #[serde(default)]
-    overflow_clips: bool,
-    /// `[r, g, b]` or `[r, g, b, a]`.
-    text_color: Option<Vec<u8>>,
-    font_size_px: Option<f32>,
-    font_weight: Option<u16>,
-    #[serde(default)]
-    in_running_text: bool,
-    #[serde(default)]
-    inline_level: bool,
-    #[serde(default)]
-    native_control: bool,
-    #[serde(default)]
-    essential: bool,
-    destination: Option<String>,
-}
-
-impl BoxIn {
-    fn into_box(self) -> Result<VisualBox, String> {
-        let mut b = VisualBox::new(self.node_id, self.rect.into());
-        b.parent_id = self.parent_id;
-        b.is_text = self.is_text;
-        b.is_interactive = self.is_interactive;
-        b.is_image = self.is_image;
-        b.is_fixed_or_sticky = self.is_fixed_or_sticky;
-        b.overflow_clips = self.overflow_clips;
-        b.text_color = match self.text_color.as_deref() {
-            None => None,
-            Some(&[r, g, b]) => Some(Color { r, g, b, a: 255 }),
-            Some(&[r, g, b, a]) => Some(Color { r, g, b, a }),
-            Some(_) => return Err(format!("{}: text_color needs 3 or 4 values", b.node_id)),
-        };
-        b.font_size_px = self.font_size_px;
-        b.font_weight = self.font_weight;
-        b.in_running_text = self.in_running_text;
-        b.inline_level = self.inline_level;
-        b.native_control = self.native_control;
-        b.essential = self.essential;
-        b.destination = self.destination;
-        Ok(b)
-    }
-}
 
 struct Args {
     screenshot: String,
@@ -191,26 +97,9 @@ pub fn main(args: impl Iterator<Item = String>) -> i32 {
 fn run(args: &Args) -> Result<Report, String> {
     let shot = load_png(&args.screenshot)?;
     let text = std::fs::read_to_string(&args.boxes).map_err(|e| format!("{}: {e}", args.boxes))?;
-    let input: SnapshotIn =
+    let capture: VisualCapture =
         serde_json::from_str(&text).map_err(|e| format!("{}: {e}", args.boxes))?;
-    let dpr = input.device_pixel_ratio;
-    let viewport = input.viewport.map(Rect::from).unwrap_or(Rect {
-        x: 0.0,
-        y: 0.0,
-        width: shot.width as f32 / dpr,
-        height: shot.height as f32 / dpr,
-    });
-    let boxes = input
-        .boxes
-        .into_iter()
-        .map(BoxIn::into_box)
-        .collect::<Result<Vec<_>, _>>()?;
-    let snapshot = VisualSnapshot {
-        viewport,
-        device_pixel_ratio: dpr,
-        screenshot: Some(shot.as_view()),
-        boxes,
-    };
+    let snapshot = capture.snapshot(Some(shot.as_view()));
     let mut report = visual_audit::run_in(&snapshot, Locale::En);
     if let Some(path) = &args.baseline {
         let base = load_png(path)?;
