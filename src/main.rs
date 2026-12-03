@@ -3,17 +3,23 @@
 
 mod fetch;
 mod output;
+mod score;
+mod visual;
 
 use a11y_report::Report;
 use a11y_static::{Environment, Page};
 use url::Url;
 
 const USAGE: &str = "usage: barrierlab [--json] [--bot] [--user-agent <ua>] [--base-url <url>]
-                  [--width <px>] [--dark] [--fail-on <fail|review>] <url|file>
+                  [--width <px>] [--dark] [--fail-on <fail|review>]
+                  [--score <profile>] [--gate] [--gate-policy <file>] <url|file>
+       barrierlab visual <screenshot.png> <boxes.json> [--baseline <png>]
+                  [--evidence-dir <dir>] [--json] [--fail-on <fail|review>]
+                  [--score <profile>] [--gate] [--gate-policy <file>]
        barrierlab --version";
 
 #[derive(Clone, Copy, PartialEq)]
-enum FailOn {
+pub enum FailOn {
     Fail,
     Review,
 }
@@ -24,11 +30,30 @@ struct Args {
     base: Option<Url>,
     env: Environment,
     fail_on: FailOn,
+    scoring: score::Options,
     target: String,
 }
 
 fn value(args: &mut impl Iterator<Item = String>, flag: &str) -> Result<String, String> {
     args.next().ok_or_else(|| format!("{flag} needs a value"))
+}
+
+pub fn fail_on(args: &mut impl Iterator<Item = String>) -> Result<FailOn, String> {
+    match value(args, "--fail-on")?.as_str() {
+        "fail" => Ok(FailOn::Fail),
+        "review" => Ok(FailOn::Review),
+        v => Err(format!("--fail-on {v}: expected fail or review")),
+    }
+}
+
+/// Exit code of a finished audit: 1 when a rule failed (or needs review with
+/// `--fail-on review`) or the gate failed.
+pub fn exit_code(report: &Report, fail_on: FailOn, scoring: Option<&score::Scoring>) -> i32 {
+    let s = &report.summary;
+    let failed = s.fail > 0
+        || (fail_on == FailOn::Review && s.review > 0)
+        || scoring.is_some_and(score::Scoring::gate_failed);
+    i32::from(failed)
 }
 
 fn parse_args() -> Result<Option<Args>, String> {
@@ -41,11 +66,15 @@ fn parse_args() -> Result<Option<Args>, String> {
         base: None,
         env: Environment::default(),
         fail_on: FailOn::Fail,
+        scoring: score::Options::default(),
         target: String::new(),
     };
     let mut target = None;
     let mut args = std::env::args().skip(1);
     while let Some(arg) = args.next() {
+        if a.scoring.take(&arg, &mut args)? {
+            continue;
+        }
         match arg.as_str() {
             "--json" => a.json = true,
             "--bot" => a.opts.bot = true,
@@ -67,13 +96,7 @@ fn parse_args() -> Result<Option<Args>, String> {
                     .filter(|w| w.is_finite() && *w > 0.0)
                     .ok_or_else(|| format!("--width {v}: not a positive number"))?;
             }
-            "--fail-on" => {
-                a.fail_on = match value(&mut args, "--fail-on")?.as_str() {
-                    "fail" => FailOn::Fail,
-                    "review" => FailOn::Review,
-                    v => return Err(format!("--fail-on {v}: expected fail or review")),
-                };
-            }
+            "--fail-on" => a.fail_on = fail_on(&mut args)?,
             "-V" | "--version" => {
                 println!("barrierlab {}", env!("CARGO_PKG_VERSION"));
                 return Ok(None);
@@ -90,6 +113,9 @@ fn parse_args() -> Result<Option<Args>, String> {
 }
 
 fn main() {
+    if std::env::args().nth(1).as_deref() == Some("visual") {
+        std::process::exit(visual::main(std::env::args().skip(2)));
+    }
     let args = match parse_args() {
         Ok(Some(a)) => a,
         Ok(None) => return,
@@ -100,14 +126,13 @@ fn main() {
     };
     match run(&args) {
         Ok(report) => {
+            let scoring = args.scoring.evaluate(&report);
             if args.json {
-                println!("{}", output::json(&report));
+                println!("{}", output::json(&report, scoring.as_ref()));
             } else {
-                output::print(&args.target, &report);
+                output::print(&args.target, &report, scoring.as_ref());
             }
-            let s = &report.summary;
-            let failed = s.fail > 0 || (args.fail_on == FailOn::Review && s.review > 0);
-            std::process::exit(i32::from(failed));
+            std::process::exit(exit_code(&report, args.fail_on, scoring.as_ref()));
         }
         Err(e) => {
             eprintln!("barrierlab: {e}");

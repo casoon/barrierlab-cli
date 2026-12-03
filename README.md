@@ -40,7 +40,8 @@ never as passed. Use auditmysite or axe for them.
 
 ```sh
 barrierlab [--json] [--bot] [--user-agent <ua>] [--base-url <url>]
-           [--width <px>] [--dark] [--fail-on <fail|review>] <url|file>
+           [--width <px>] [--dark] [--fail-on <fail|review>]
+           [--score <profile>] [--gate] [--gate-policy <file>] <url|file>
 ```
 
 For a local file, pass `--base-url` so linked stylesheets can be loaded. A stylesheet that cannot
@@ -48,6 +49,18 @@ be loaded appears under `inputs` in `--json` and makes the contrast checks untes
 
 The exit code is `1` when a rule failed (with `--fail-on review` also when a finding needs review), `2` when the page could not be read. Details:
 [documentation](https://casoon.github.io/barrierlab-cli/).
+
+`--score` adds a score and, separately, a coverage; `--gate` turns them into a pass/warn/fail for CI.
+
+### Screenshots captured elsewhere
+
+```sh
+barrierlab visual shot.png boxes.json [--baseline last-good.png] [--evidence-dir evidence]
+```
+
+Runs the geometry and screenshot rules of `visual-audit` over a screenshot and layout boxes from a
+browser or test runner (format in the [documentation](https://casoon.github.io/barrierlab-cli/)).
+The tool itself still needs no browser.
 
 ## Install
 
@@ -59,8 +72,10 @@ Requires Rust 1.88 or newer.
 
 ## Dependencies
 
-The audit comes from the barrierlab crates on crates.io (`a11y-static` and `a11y-report`, which
-pull in the rest). All of them stay on one release line, so only one copy of each crate exists
+The audit comes from the barrierlab crates (`a11y-static` and `a11y-report`, which pull in the
+rest; `audit-score`, `visual-audit`, `visual-evidence` and `pixel-diff` for scoring and the visual
+command). Until the latter are published they are taken by path from a `barrierlab` checkout next to
+this repository. All of them stay on one release line, so only one copy of each crate exists
 (`cargo tree -d` shows it).
 
 ## License

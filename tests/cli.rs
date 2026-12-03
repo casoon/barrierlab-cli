@@ -202,3 +202,139 @@ fn json_findings_carry_a_stable_id() {
     };
     assert_eq!(ids(&a), ids(&b));
 }
+
+#[test]
+fn score_and_coverage_are_separate_fields() {
+    let (_, v) = json(&["--json", "--score", "wcag-strict", "examples/page.html"]);
+    let s = &v["score"];
+    assert_eq!(s["profile"], "wcag_strict");
+    assert!(s["score"].as_f64().unwrap() < 100.0);
+    assert!(s["coverage"].as_f64().unwrap() > 0.0);
+    assert!(!s["breakdown"].as_array().unwrap().is_empty());
+    assert!(v.get("gate").is_none());
+
+    let (_, text) = run(&["--score", "balanced", "examples/page.html"]);
+    assert!(
+        text.contains("Score:") && text.contains("Coverage:"),
+        "{text}"
+    );
+}
+
+#[test]
+fn gate_policy_decides_the_exit_code() {
+    let dir = scratch("gate");
+    let strict = dir.join("policy.json");
+    std::fs::write(&strict, r#"{"min_score":99.9,"blocking_severity":"high"}"#).unwrap();
+    let (code, v) = json(&[
+        "--json",
+        "--gate-policy",
+        strict.to_str().unwrap(),
+        "examples/page.html",
+    ]);
+    assert_eq!(v["gate"]["decision"], "fail");
+    assert_eq!(v["gate"]["reasons"][0]["check"], "score");
+    assert_eq!(code, 1);
+
+    // `--gate` alone: balanced profile and the default policy.
+    let (_, v) = json(&["--json", "--gate", "examples/page.html"]);
+    assert_eq!(v["score"]["profile"], "balanced");
+    assert!(v["gate"]["decision"].is_string());
+}
+
+#[test]
+fn unknown_score_profile_is_a_usage_error() {
+    let (code, _) = run(&["--score", "lenient", "examples/page.html"]);
+    assert_eq!(code, 2);
+}
+
+fn scratch(name: &str) -> std::path::PathBuf {
+    let dir = std::env::temp_dir().join(format!("barrierlab-test-{name}-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    dir
+}
+
+fn white_png(dir: &std::path::Path, name: &str, speck: bool) -> String {
+    let (w, h) = (400u32, 300u32);
+    let mut data = vec![255u8; (w * h * 4) as usize];
+    if speck {
+        for y in 100..140 {
+            for x in 100..140 {
+                let i = ((y * w + x) * 4) as usize;
+                data[i..i + 3].copy_from_slice(&[0, 0, 0]);
+            }
+        }
+    }
+    let img = pixel_diff::RgbaImage::new(w, h, data).unwrap();
+    let path = dir.join(name);
+    std::fs::write(
+        &path,
+        pixel_diff::png_codec::encode_png(img.as_view()).unwrap(),
+    )
+    .unwrap();
+    path.to_str().unwrap().to_string()
+}
+
+#[test]
+fn visual_reports_geometry_findings_baseline_and_evidence() {
+    let dir = scratch("visual");
+    let shot = white_png(&dir, "shot.png", true);
+    let base = white_png(&dir, "base.png", false);
+    let boxes = dir.join("boxes.json");
+    std::fs::write(
+        &boxes,
+        r#"{"boxes":[
+            {"node_id":"a","rect":{"x":10,"y":10,"width":16,"height":16},"is_interactive":true},
+            {"node_id":"b","rect":{"x":30,"y":10,"width":16,"height":16},"is_interactive":true}]}"#,
+    )
+    .unwrap();
+    let ev = dir.join("ev");
+    let (code, v) = json(&[
+        "visual",
+        &shot,
+        boxes.to_str().unwrap(),
+        "--baseline",
+        &base,
+        "--evidence-dir",
+        ev.to_str().unwrap(),
+        "--score",
+        "visual-focus",
+        "--json",
+    ]);
+    assert_eq!(code, 1);
+    assert_eq!(
+        rule_outcomes(&v, "visual/target-size-minimum"),
+        ["fail", "fail"]
+    );
+    assert_eq!(rule_outcomes(&v, "visual/regression"), ["review"]);
+    assert_eq!(v["score"]["profile"], "visual_focus");
+    assert!(v["score"]["coverage"].as_f64().unwrap() > 0.0);
+    assert!(ev.join("overlay.png").is_file() && ev.join("crop-1.png").is_file());
+    let manifest: serde_json::Value =
+        serde_json::from_str(&std::fs::read_to_string(ev.join("manifest.json")).unwrap()).unwrap();
+    assert_eq!(manifest["items"].as_array().unwrap().len(), 2);
+    assert_eq!(manifest["viewport"], serde_json::json!([400, 300]));
+
+    // Without a baseline nothing was compared: not run, never a pass.
+    let (_, v) = json(&["visual", &shot, boxes.to_str().unwrap(), "--json"]);
+    let run = v["rule_runs"]
+        .as_array()
+        .unwrap()
+        .iter()
+        .find(|r| r["rule_id"] == "visual/regression")
+        .unwrap();
+    assert!(run["not_run"].is_string() || run["not_run"].is_object());
+}
+
+#[test]
+fn visual_rejects_unknown_box_fields() {
+    let dir = scratch("typo");
+    let shot = white_png(&dir, "shot.png", false);
+    let boxes = dir.join("boxes.json");
+    std::fs::write(
+        &boxes,
+        r#"{"boxes":[{"node_id":"a","rect":{"x":0,"y":0,"width":1,"height":1},"is_texts":true}]}"#,
+    )
+    .unwrap();
+    let (code, _) = run(&["visual", &shot, boxes.to_str().unwrap()]);
+    assert_eq!(code, 2);
+}

@@ -15,9 +15,20 @@ path = "src/main.rs"
 [dependencies]
 # One barrierlab release line for all of them, so only one copy of each crate
 # exists (`cargo tree -d` shows it).
-a11y-report = "0.30"
-a11y-static = "0.5.2"
 runemark = "0.10"
+# Unreleased barrierlab crates by path until 0.1.0 is published, then switch to
+# registry versions. a11y-static, a11y-report and a11y-dom (0.6.1 / 0.31.4, also
+# on crates.io) are by path too: mixing them with the registry copies would give
+# two incompatible `Report` and html5-parser types. Back to `a11y-static = "0.6.1"`,
+# `a11y-report = "0.31"` and `a11y-dom = "0.31"` together with the rest.
+a11y-dom = { version = "0.31.4", path = "../barrierlab/crates/a11y-dom" }
+a11y-report = { version = "0.31.4", path = "../barrierlab/crates/a11y-report" }
+a11y-static = { version = "0.6.1", path = "../barrierlab/crates/a11y-static" }
+audit-score = { version = "0.1.0", path = "../barrierlab/crates/audit-score" }
+visual-audit = { version = "0.1.0", path = "../barrierlab/crates/visual-audit" }
+visual-evidence = { version = "0.1.0", path = "../barrierlab/crates/visual-evidence", features = ["png"] }
+pixel-diff = { version = "0.1.0", path = "../barrierlab/crates/pixel-diff", features = ["png"] }
+serde = { version = "1", features = ["derive"] }
 # preserve_order keeps the field order of the report when the finding ids are added.
 serde_json = { version = "1", features = ["preserve_order"] }
 ureq = "3"
