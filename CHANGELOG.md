@@ -7,7 +7,7 @@ All notable changes to this project are documented in this file. The format foll
 
 ### Changed
 
-- **Pages:** the project site uses the current shared theme (0.23.1).
+- **Pages:** the project site uses the current shared theme (0.23.2).
 
 
 ## [0.1.0] - 2026-12-04
