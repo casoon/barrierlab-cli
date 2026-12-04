@@ -7,6 +7,11 @@ description = "Accessibility audit of a web page from its source, without a brow
 authors = ["Jörn Seidel <info@casoon.de>"]
 repository = "https://github.com/casoon/barrierlab-cli"
 homepage = "https://casoon.github.io/barrierlab-cli/"
+readme = "README.md"
+rust-version = "1.88"
+keywords = ["accessibility", "a11y", "wcag", "audit", "cli"]
+categories = ["command-line-utilities", "web-programming", "development-tools"]
+include = ["/src", "/README.md", "/LICENSE", "/CHANGELOG.md", "/tests"]
 
 [[bin]]
 name = "barrierlab"
