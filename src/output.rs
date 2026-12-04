@@ -1,12 +1,14 @@
 //! Text output through runemark: verdict, counts, findings by outcome.
 
-use a11y_report::{Outcome, Report};
+use crate::score::Scoring;
+use a11y_report::{NotRun, Outcome, Report};
+use audit_score::{GateCheck, GateDecision};
 use runemark::{
     ColorMode, Console, DetailLevel, Finding, FindingGroup, Metric, RenderOptions, Report as View,
     ScopeNote, Tone, Verdict,
 };
 
-pub fn print(target: &str, report: &Report) {
+pub fn print(target: &str, report: &Report, scoring: Option<&Scoring>) {
     let s = &report.summary;
     let verdict = if s.fail > 0 {
         Verdict::Failed
@@ -20,14 +22,66 @@ pub fn print(target: &str, report: &Report) {
         .add_metric(Metric::new("Fail", s.fail.to_string()))
         .add_metric(Metric::new("Review", s.review.to_string()))
         .add_metric(Metric::new("Untested", s.untested.to_string()));
-    if s.rules_not_run > 0 {
-        view = view.add_scope_note(ScopeNote::new(
-            "Not run",
-            vec![format!(
-                "{} rules need data this tool does not have (rendered styles, geometry)",
-                s.rules_not_run
-            )],
+    if let Some(sc) = scoring {
+        // Two separate numbers on purpose: coverage says how much of the rule
+        // set could run at all.
+        view = view
+            .add_metric(Metric::new("Score", format!("{:.1}", sc.result.score)))
+            .add_metric(Metric::new(
+                "Coverage",
+                format!("{:.0}%", sc.result.coverage * 100.0),
+            ));
+        if let Some(gate) = &sc.gate {
+            let mut lines = vec![
+                match gate.decision {
+                    GateDecision::Pass => "pass",
+                    GateDecision::Warn => "warn",
+                    GateDecision::Fail => "fail",
+                }
+                .to_string(),
+            ];
+            for r in &gate.reasons {
+                let check = match r.check {
+                    GateCheck::Score => "score",
+                    GateCheck::Coverage => "coverage",
+                    GateCheck::BlockingFails => "blocking fails",
+                };
+                lines.push(format!(
+                    "{:?} {check}: {} (threshold {})",
+                    r.level, r.actual, r.threshold
+                ));
+            }
+            view = view.add_scope_note(ScopeNote::new("Gate", lines));
+        }
+    }
+    // Rules with nothing to check on this page are not "missing data": count
+    // them apart from the ones that could not run.
+    let count = |reason: NotRun| {
+        report
+            .rule_runs
+            .iter()
+            .filter(|r| r.not_run == Some(reason))
+            .count()
+    };
+    let mut lines = Vec::new();
+    let missing = count(NotRun::CapabilityMissing);
+    if missing > 0 {
+        lines.push(format!(
+            "{missing} rule(s) need data this run did not provide (rendered styles, geometry, paint order or a baseline)"
         ));
+    }
+    let errored = count(NotRun::Errored);
+    if errored > 0 {
+        lines.push(format!("{errored} rule(s) failed to run"));
+    }
+    let skipped = count(NotRun::NotApplicable);
+    if skipped > 0 {
+        lines.push(format!(
+            "{skipped} rule(s) found nothing to check here (not applicable)"
+        ));
+    }
+    if !lines.is_empty() {
+        view = view.add_scope_note(ScopeNote::new("Not run", lines));
     }
     if !report.inputs.is_empty() {
         let lines = report
@@ -72,7 +126,7 @@ pub fn print(target: &str, report: &Report) {
 
 /// The report as pretty JSON, every finding with its stable `id` first
 /// (`Finding::id()`, which the model computes but does not store).
-pub fn json(report: &Report) -> String {
+pub fn json(report: &Report, scoring: Option<&Scoring>) -> String {
     let mut value = serde_json::to_value(report).expect("serialize");
     if let Some(findings) = value["findings"].as_array_mut() {
         for (entry, finding) in findings.iter_mut().zip(&report.findings) {
@@ -83,6 +137,12 @@ pub fn json(report: &Report) -> String {
             with_id.insert("id".into(), finding.id().as_str().into());
             with_id.extend(fields);
             *entry = serde_json::Value::Object(with_id);
+        }
+    }
+    if let Some(sc) = scoring {
+        value["score"] = serde_json::to_value(&sc.result).expect("serialize");
+        if let Some(gate) = &sc.gate {
+            value["gate"] = serde_json::to_value(gate).expect("serialize");
         }
     }
     serde_json::to_string_pretty(&value).expect("serialize")

@@ -15,9 +15,15 @@ path = "src/main.rs"
 [dependencies]
 # One barrierlab release line for all of them, so only one copy of each crate
 # exists (`cargo tree -d` shows it).
-a11y-report = "0.30"
-a11y-static = "0.5.2"
 runemark = "0.10"
+a11y-dom = "0.31.5"
+a11y-report = "0.31.5"
+a11y-static = "0.6.1"
+audit-score = "0.1"
+visual-audit = "0.1"
+visual-evidence = { version = "0.1", features = ["png"] }
+pixel-diff = { version = "0.1", features = ["png"] }
+serde = { version = "1", features = ["derive"] }
 # preserve_order keeps the field order of the report when the finding ids are added.
 serde_json = { version = "1", features = ["preserve_order"] }
 ureq = "3"
