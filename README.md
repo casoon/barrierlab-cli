@@ -67,7 +67,7 @@ The tool itself still needs no browser.
 ## Install
 
 ```sh
-cargo install --git https://github.com/casoon/barrierlab-cli
+cargo install barrierlab-cli
 ```
 
 Requires Rust 1.88 or newer.
