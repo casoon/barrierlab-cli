@@ -9,6 +9,7 @@ export default defineConfig({
   integrations: [
     casoonPages({
       name: 'barrierlab-cli',
+      casoon: { path: '/barrierefreiheit/', label: 'Barrierefreiheit' },
       description:
         'Accessibility audit of a web page from its source. One command, no browser, the barrierlab rule set.',
       tagline: 'Accessibility audit without a browser',

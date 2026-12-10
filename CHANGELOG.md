@@ -9,6 +9,7 @@ All notable changes to this project are documented in this file. The format foll
 
 - **Contributors:** the crate is published to crates.io from a tag workflow (`release-crates.yml`) through Trusted Publishing, after approval in the `crates-io` environment.
 - **Pages:** the project site uses the current shared theme (0.27.0).
+- **Pages:** the footer links the matching CASOON service page.
 
 
 ## [0.1.0] - 2026-12-04
